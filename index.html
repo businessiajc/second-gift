@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Second Gift</title>
+<link rel="stylesheet" href="style.css"><main>
+<h1>Second Gift</h1>
+<p>You already know people who gave once. Paste your donation log and see who to write to first, and what to ask for.</p>
+<p class="mut">Everything runs in this page. Your donor list is never uploaded. Prototype: names and gifts in the example are invented.</p>
+<h2>1. Your donations</h2>
+<p class="mut">One gift per line: name, date, amount. Dates as 2026-03-14 or 14/03/2026. Add a line “name, stop” for anyone who asked not to be contacted.</p>
+<textarea id="log" aria-label="Donation log"></textarea>
+<div class="row"><button class="p" id="go">Rank my donors</button><button id="ex">Load an example</button><label>I can write to <input id="cap" type="number" min="1" value="20" style="width:80px"> people</label></div>
+<p id="msg" class="err" role="alert"></p><section id="out" hidden>
+<h2>2. Who to write to</h2><div class="big" id="sum"></div><div class="sc"><table><thead><tr><th>#<th>Donor<th class="n">Gifts<th class="n">Highest<th class="n">Last gift<th class="n">Relative chance<th class="n">Suggested ask</tr></thead><tbody id="tb"></tbody></table></div>
+<p class="mut" id="skip"></p>
+<h2>3. The message</h2><div class="row"><label>Animal <input id="pet" value="Milo"></label><label>Needs <input id="need" value="a vet check and two weeks of food"></label></div>
+<div class="row"><label>Currency <input id="cur" value="RM" maxlength="4" style="width:70px"></label><label>Target <input id="goal" type="number" min="0" value="600" style="width:100px"></label><label>Sponsor fund <input id="pool" type="number" min="0" value="300" style="width:100px"></label><label>Most per donor <input id="mcap" type="number" min="1" value="50" style="width:90px"></label></div>
+<p class="mut">No sponsor? Put 0. The fund is spent once per person, on payments that really arrived.</p>
+<pre id="mail"></pre><div class="row"><button id="cp">Copy message</button><a id="open" target="_blank" rel="noopener">Open this donor's page</a></div>
+<h2>4. After sending</h2><div class="row"><button class="p" id="sent">I sent these messages</button><button id="reset">Start a new campaign</button></div><p id="st" class="mut"></p>
+<div id="after" hidden><p class="mut">Payments received, as exported by your payment provider: reference, date, amount, link code. In this demo the donor page fills it.</p><textarea class="s" id="pays" aria-label="Payments received"></textarea>
+<div class="row"><button class="p" id="settle">Check payments</button><button id="cheat">Try 200 payments with forged links</button></div><p id="perr" class="err" role="alert"></p><div class="big" id="res" hidden></div>
+<div class="sc"><table id="pt" hidden><thead><tr><th>Reference<th>Donor<th class="n">Gift<th class="n">Sponsor adds<th>Check</tr></thead><tbody id="pb"></tbody></table></div><p class="mut" id="more"></p>
+<div id="news" hidden><h2>5. Send them news</h2><p class="mut">Write what happened, good or bad. Donors who gave get this before any new request.</p><div class="row"><label style="flex:1">News <input id="nw" style="width:100%" value="Milo saw the vet on Tuesday. He is eating well and sleeps on the office chair."></label></div><pre id="nm"></pre></div></div>
+<h2>What this is based on</h2>
+<p>The ranking was learned from 50,082 past donors who received a real appeal letter (Karlan and List, 2007, public domain data). On donors it had not seen, writing to the top 20% reached 68% of the money given, against 48% for the usual recency, frequency and amount score. It also held in groups of US states it had never seen (65% to 79%, against 45% to 58%).</p>
+<p>A small shelter will see more luck than that. In 4,000 random groups of 200 donors with 40 letters each, our order raised more than the usual score in 51% of groups, the same in 34% and less in 15%.</p>
+<p>In the same experiment, offering a match raised the share of people who gave from 1.8% to 2.2%. Matching 2:1 or 3:1 showed no clear gain over 1:1, and asking for more than the highest past gift showed no clear gain either. We also looked for donors on whom the match works better and found no reliable difference, so the sponsor fund is offered to everyone on the same terms.</p>
+<p class="mut">Limits: those donors were American and gave to a political non-profit in 2005. The order may carry over, the response rate will not. That is why this page gives no forecast before your own first replies, then a range (built to be right about 8 times in 10).</p>
+</section></main><script src="model.js"></script><script src="core.js"></script><script src="campaign.js"></script><script>
+// ---- campaign state, kept in this browser only
+const get=(k,v)=>JSON.parse(localStorage.getItem(k)||"null")??v,put=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+let S=get("sg",null)||fresh();function fresh(){return{secret:newKey(),campaign:"c"+Date.now().toString(36),sent:null,got:0}}
+const $=i=>document.getElementById(i);let R=null,cur=0;const f=n=>n.toLocaleString("en",{maximumFractionDigits:2});
+function run(){const p=parseLog($("log").value);$("msg").textContent=p.errors.length?`${p.errors.length} line(s) skipped: ${p.errors.slice(0,3).join(" | ")}`:"";
+ R=rank(p,new Date());if(!R.list.length){$("out").hidden=true;$("msg").textContent=(R.skipped.length?"Nobody to write to right now: everyone gave less than 30 days ago or asked to stop.":"No donation found. Expected: name, date, amount.")+" "+$("msg").textContent;return}
+ const c=Math.max(1,Math.min(+$("cap").value||20,R.list.length));cur=0;$("out").hidden=false;$("sum").textContent=c<R.list.length?`Write to these ${c} people out of ${R.list.length}: they hold about ${Math.round(100*share(R.list,c))}% of what an appeal to everyone would be expected to raise.`:`You can write to all ${c} donors. Start from the top.`;
+ $("tb").replaceChildren(...R.list.slice(0,c).map((d,i)=>{const t=document.createElement("tr");t.tabIndex=0;[i+1,d.name,d.freq,f(d.hpa),d.months<1?"this month":Math.floor(d.months)+" mo ago",d.rel.toFixed(1)+"×",f(d.ask)].forEach((v,j)=>{const c=document.createElement("td");c.textContent=v;if(j>1)c.className="n";t.append(c)});t.onclick=()=>{cur=i;mail()};t.onkeydown=e=>{if(e.key==="Enter")t.click()};return t}));
+ $("skip").textContent=R.skipped.length?`Left out: ${R.skipped.map(s=>s.name+" ("+s.why+")").join(", ")}.`:"";mail()}
+function mail(){if(!R)return;const d=R.list[cur];write(d);[...$("tb").children].forEach((t,i)=>t.className=i===cur?"sel":"");}
+$("go").onclick=run;$("cap").onchange=()=>R&&run();["pet","need","cur","goal","pool","mcap"].forEach(i=>$(i).oninput=mail);$("cp").onclick=()=>navigator.clipboard.writeText($("mail").textContent.replace("[personal link to the donor page]",()=>$("open").href)).then(()=>$("cp").textContent="Copied");
+$("ex").onclick=()=>{$("log").value=example(new Date());run()};
+const num=i=>Math.max(0,+$(i).value||0),today=()=>new Date().toLocaleDateString("en",{day:"numeric",month:"long"});let W=0;
+async function link(d,i){const o={c:await makeCode(S.secret,S.campaign,i),n:d.name,k:d.freq,ask:d.ask,pet:$("pet").value,need:$("need").value,cur:$("cur").value,goal:num("goal"),got:S.got,day:today(),pool:num("pool"),cap:num("mcap")};return new URL("give.html#"+pack(o),location.href).href}
+async function write(d){const w=++W,i=S.sent?S.sent.findIndex(x=>x.name===d.name):cur;const u=i<0?null:await link(d,i);if(w!==W)return;$("open").hidden=!u;if(u)$("open").href=u;$("mail").textContent=message(d,{pet:$("pet").value,need:$("need").value,cur:$("cur").value,pool:num("pool"),cap:num("mcap")})+(u?"\n\n[personal link to the donor page]":"")}
+const chosen=()=>R.list.slice(0,Math.max(1,Math.min(+$("cap").value||20,R.list.length)));
+function state(){$("after").hidden=!S.sent;$("sent").disabled=!!S.sent;["cur","pool","mcap"].forEach(i=>$(i).disabled=!!S.sent);if(S.sent){$("cur").value=S.cur;$("pool").value=S.pool;$("mcap").value=S.cap}$("st").textContent=S.sent?`${S.sent.length} messages sent. Their links stay valid for this campaign.`:"Nothing is sent by this page: copy each message into your own e-mail or chat.";if(S.sent){const P=get("sg_pay",[]);if(!$("pays").value)$("pays").value=["ref,date,amount,code",...P.map(p=>[p.ref,p.date,p.amount,p.code].join(","))].join("\n")}}
+$("sent").onclick=()=>{S.sent=chosen().map(d=>({name:d.name,p:d.chance,ask:d.ask}));S.pool=num("pool");S.cap=num("mcap")||1;S.cur=$("cur").value;put("sg",S);mail();state()};
+$("reset").onclick=()=>{S=fresh();put("sg",S);["sg_pay","sg_stop"].forEach(k=>localStorage.removeItem(k));$("pays").value="";["res","pt","news"].forEach(i=>$(i).hidden=true);$("more").textContent=$("perr").textContent="";state();mail()};
+addEventListener("storage",e=>{if(e.key==="sg_pay"&&S.sent){$("pays").value="";state()}});
+$("cheat").onclick=()=>{const r=()=>newKey().slice(0,16),L=[];for(let i=0;i<200;i++)L.push(["FAKE"+i,new Date().toISOString().slice(0,10),1,S.campaign+"-"+(i%S.sent.length)+"-"+r()].join(","));$("pays").value=$("pays").value.trimEnd()+"\n"+L.join("\n");$("settle").click()};
+$("settle").onclick=async()=>{const{out,errors}=parsePayments($("pays").value);$("perr").textContent=errors.length?`${errors.length} line(s) not read: ${errors.slice(0,3).join(", ")}`:"";const z=await settle(out,{...S}),ok=z.rows.filter(r=>r.donor&&!r.dup);S.got=cents(z.raised+z.matched);put("sg",S);
+ const stops=(await Promise.all(get("sg_stop",[]).map(c=>readCode(S.secret,S.campaign,c)))).filter(i=>i!==null&&S.sent[i]).map(i=>S.sent[i].name);
+ const names=new Set(S.sent.map(d=>d.name)),next=R?R.list.filter(d=>!names.has(d.name)).slice(0,20).map(d=>({p:d.chance})):[],q=forecast(S.sent,z.givers,next);
+ $("res").hidden=false;$("res").textContent=`${S.cur} ${f(z.raised)} received, sponsor adds ${f(z.matched)} (${f(z.left)} left). ${z.held?`${S.cur} ${f(z.held)} set aside as suspicious. `:""}`+(next.length?`From ${z.givers} repl${z.givers===1?"y":"ies"} to ${S.sent.length} messages, expect ${q.range[0]===q.range[1]?q.range[0]:q.range[0]+" to "+q.range[1]} gifts from the next ${next.length} people.`:"");
+ $("pt").hidden=!z.rows.length;$("pb").replaceChildren(...z.rows.slice(0,12).map(r=>{const t=document.createElement("tr");[r.ref,r.donor||"unknown",f(r.amount),f(r.matched),r.note].forEach((v,j)=>{const c=document.createElement("td");c.textContent=v;if(j===2||j===3)c.className="n";if(j===4&&!r.matched)c.className="no";t.append(c)});return t}));
+ $("more").textContent=(z.rows.length>12?`${z.rows.length-12} more lines. `:"")+(stops.length?`Asked to stop: ${[...new Set(stops)].join(", ")}. Add “name, stop” to your log.`:"");
+ const g=[...new Set(ok.map(r=>r.donor))];$("news").hidden=!g.length;N=g;news()};
+let N=[];function news(){if(N.length)$("nm").textContent=`To: ${N.join(", ")}\n\nYour gift reached ${$("pet").value}. ${$("nw").value}\n\nThank you. There is nothing to pay today.`}
+$("nw").oninput=news;state();
+</script></html>
